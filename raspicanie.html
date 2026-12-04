@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мое Расписание</title>
+    <style>
+        body {
+            background: #000;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        /* Стиль Liquid Glass */
+        .widget {
+            background: rgba(30, 30, 30, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            width: 360px;
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            display: flex;
+            gap: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .left-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .right-col {
+            flex: 1;
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            padding-left: 15px;
+            font-size: 12px;
+        }
+
+        .header-text {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 10px;
+        }
+
+        .subject-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+
+        .flag-icon {
+            font-size: 24px;
+        }
+
+        .subject-name {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .time {
+            font-size: 22px;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+        .day-text {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 2px;
+        }
+
+        .next-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .next-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .next-subject {
+            font-weight: 600;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .next-time {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="widget">
+        <div class="left-col">
+            <div>
+                <div class="header-text">Следующий урок</div>
+                <div class="subject-row">
+                    <span class="flag-icon" id="subject-icon">📚</span>
+                    <span class="subject-name" id="current-subject">Загрузка...</span>
+                </div>
+            </div>
+            <div>
+                <div class="time" id="current-time">--:-- – --:--</div>
+                <div class="day-text" id="day-status">Сегодня</div>
+            </div>
+        </div>
+        <div class="right-col">
+            <div class="header-text">Дальше</div>
+            <div class="next-list" id="next-list-container"></div>
+        </div>
+    </div>
+
+    <script>
+        // Расписание звонков
+        const bells = [
+            { lesson: 1, start: "08:30", end: "09:10" },
+            { lesson: 2, start: "09:20", end: "10:00" },
+            { lesson: 3, start: "10:10", end: "10:50" },
+            { lesson: 4, start: "11:10", end: "11:50" },
+            { lesson: 5, start: "12:10", end: "12:50" },
+            { lesson: 6, start: "13:00", end: "13:40" },
+            { lesson: 7, start: "13:50", end: "14:30" },
+            { lesson: 8, start: "14:35", end: "15:10" }
+        ];
+
+        // Расписание предметов (0 - Вс, 1 - Пн, 2 - Вт, 3 - Ср, 4 - Чт, 5 - Пт, 6 - Сб)
+        const schedule = {
+            1: ["Разг. о важ.", "Химия", "Литература", "Ф-ра", "", "", "", ""],
+            2: ["Англ. язык", "История", "ИВТ", "Биология", "Геометрия", "География", "Физика", ""],
+            3: ["Труд", "Рус. язык", "История", "Биология", "", "", "", ""],
+            4: ["Алгебра", "Алгебра", "Рус. язык", "Рус. язык", "ТВИС", "География", "Матем. прак.", ""],
+            5: ["Химия", "ОБЗР", "Искусство", "Физика", "Англ. язык", "Геометрия", "", ""],
+            6: ["Ф-ра", "Алгебра", "Литература", "История", "Англ. язык", "", "", ""],
+            0: ["Выходной", "", "", "", "", "", "", ""]
+        };
+
+        // Иконки для предметов
+        const icons = {
+            "Англ": "🇬🇧",
+            "Рус": "📖",
+            "Литература": "📚",
+            "Матем": "📐",
+            "Алгебра": "📐",
+            "Геометрия": "📐",
+            "Физика": "⚛️",
+            "Химия": "🧪",
+            "Биология": "🧬",
+            "История": "🏛️",
+            "География": "🌍",
+            "Ф-ра": "🏃",
+            "Труд": "🛠️",
+            "ИВТ": "💻",
+            "ОБЗР": "🛡️",
+            "Искусство": "🎨"
+        };
+
+        function getIcon(subject) {
+            for (let key in icons) {
+                if (subject.includes(key)) return icons[key];
+            }
+            return "📚";
+        }
+
+        function timeToMinutes(timeStr) {
+            const [hours, minutes] = timeStr.split(':').map(Number);
+            return hours * 60 + minutes;
+        }
+
+        function updateWidget() {
+            const now = new Date();
+            const currentDay = now.getDay();
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            let todaySchedule = schedule[currentDay] || schedule[0];
+            
+            let nextLessonIndex = -1;
+            let isBreak = false;
+
+            for (let i = 0; i < bells.length; i++) {
+                let b = bells[i];
+                let startMins = timeToMinutes(b.start);
+                let endMins = timeToMinutes(b.end);
+
+                if (currentMinutes < startMins) {
+                    nextLessonIndex = i;
+                    break;
+                } else if (currentMinutes >= startMins && currentMinutes <= endMins) {
+                    nextLessonIndex = i;
+                    isBreak = false; 
+                    break;
+                } else if (i < bells.length - 1 && currentMinutes > endMins && currentMinutes < timeToMinutes(bells[i + 1].start)) {
+                    nextLessonIndex = i + 1;
+                    isBreak = true; 
+                    break;
+                }
+            }
+
+            const subjectEl = document.getElementById('current-subject');
+            const timeEl = document.getElementById('current-time');
+            const statusEl = document.getElementById('day-status');
+            const iconEl = document.getElementById('subject-icon');
+            const nextListEl = document.getElementById('next-list-container');
+
+            if (nextLessonIndex === -1 || todaySchedule[0] === "Выходной") {
+                subjectEl.innerText = "Уроки закончились";
+                timeEl.innerText = "Отдыхай!";
+                statusEl.innerText = "На сегодня всё";
+                iconEl.innerText = "🎉";
+                nextListEl.innerHTML = "<div class='next-item'><span class='next-subject'>До завтра!</span></div>";
+                return;
+            }
+
+            let currentBell = bells[nextLessonIndex];
+            let currentSubject = todaySchedule[nextLessonIndex] || "Нет урока";
+
+            subjectEl.innerText = currentSubject;
+            timeEl.innerText = `${currentBell.start} – ${currentBell.end}`;
+            iconEl.innerText = getIcon(currentSubject);
+            
+            if (isBreak) {
+                statusEl.innerText = "Идет перемена";
+            } else if (currentMinutes >= timeToMinutes(currentBell.start)) {
+                statusEl.innerText = "Идет урок";
+            } else {
+                statusEl.innerText = currentDay === 0 ? "Завтра" : "Сегодня";
+            }
+
+            nextListEl.innerHTML = "";
+            for (let i = nextLessonIndex + 1; i < bells.length; i++) {
+                let subj = todaySchedule[i];
+                if (!subj) continue; 
+
+                let b = bells[i];
+                let div = document.createElement('div');
+                div.className = 'next-item';
+                div.innerHTML = `
+                    <span class="next-subject">${getIcon(subj)} ${subj}</span>
+                    <span class="next-time">В ${b.start}</span>
+                `;
+                nextListEl.appendChild(div);
+            }
+        }
+
+        setInterval(updateWidget, 1000);
+        updateWidget();
+    </script>
+</body>
+</html>
